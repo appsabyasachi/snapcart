@@ -6,28 +6,35 @@ import { auth } from './auth'
 const privateRoutes = ['/dashboard', '/profile', '/settings']
 const authRoutes = ['/login', '/register', '/forgot-password', '/reset-password']
 
-export const proxy = auth((request: NextRequest & { auth: Session | null }) => {
-  const { pathname } = request.nextUrl
+export default auth((request: NextRequest & { auth: Session | null }) => {
+  const { pathname, search } = request.nextUrl
   const isAuthenticated = Boolean(request.auth)
 
-  // 1. Direct redirect: send /about requests to /home
+  // ১. ডিরেক্ট রিডাইরেক্ট: /about থেকে /home এ পাঠানো
   if (pathname.startsWith('/about')) {
     return NextResponse.redirect(new URL('/home', request.url))
   }
 
-  // 2. Unauthenticated user hitting protected routes -> direct to /login
+  // ২. Unauthenticated ইউজার প্রটেক্টেড রুটে ঢুকলে callbackUrl সহ /login-এ পাঠানো
   const isPrivateRoute = privateRoutes.some((route) => pathname.startsWith(route))
   if (isPrivateRoute && !isAuthenticated) {
-    return NextResponse.redirect(new URL('/login', request.url))
+    // বর্তমান সম্পূর্ণ পাথ এবং কোয়েরি প্যারামিটার সংগ্রহ
+    const callbackUrl = `${pathname}${search}`
+    
+    // /login URL তৈরি করে তাতে callbackUrl প্যারামিটার যুক্ত করা
+    const loginUrl = new URL('/login', request.url)
+    loginUrl.searchParams.set('callbackUrl', callbackUrl)
+
+    return NextResponse.redirect(loginUrl)
   }
 
-  // 3. Authenticated user hitting auth pages -> direct to /dashboard
+  // ৩. Authenticated ইউজার auth পেজে (যেমন: /login) আসলে তাকে ড্যাশবোর্ডে পাঠানো
   const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route))
   if (isAuthRoute && isAuthenticated) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
-  // 4. Allow all other requests to continue normally
+  // ৪. অন্যান্য সব রিকোয়েস্ট স্বাভাবিকভাবে চলতে দেওয়া
   return NextResponse.next()
 })
 

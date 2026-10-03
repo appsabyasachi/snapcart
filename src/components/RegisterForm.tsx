@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation' // Next.js App Router এর জন্য
 import {
   ArrowLeft,
   Leaf,
@@ -26,6 +27,8 @@ interface ApiResponse {
 }
 
 export default function RegisterForm({ previousStep, onSuccess }: RegisterFormProps) {
+  const router = useRouter()
+
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -46,12 +49,10 @@ export default function RegisterForm({ previousStep, onSuccess }: RegisterFormPr
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())
   const isPasswordValid = formData.password.length >= 6
 
-  // Validation flags based on user interaction
   const hasNameError = touched.name && !isNameValid
   const hasEmailError = touched.email && !isEmailValid
   const hasPasswordError = touched.password && !isPasswordValid
 
-  // Form validity check for disabling submit button
   const isFormValid = isNameValid && isEmailValid && isPasswordValid
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -89,6 +90,10 @@ export default function RegisterForm({ previousStep, onSuccess }: RegisterFormPr
       if (result.ok) {
         setSuccessMessage(responseBody?.message || 'Account created successfully!')
         onSuccess?.()
+
+        setTimeout(() => {
+          router.push('/login?success=Account created successfully! Please log in.')
+        }, 1200)
       } else {
         setErrorMessage(
           responseBody?.error ||
@@ -96,7 +101,8 @@ export default function RegisterForm({ previousStep, onSuccess }: RegisterFormPr
           'Registration failed. Please try again.'
         )
       }
-    } catch {
+    } catch (err) {
+      console.error('Registration fetch error:', err)
       setErrorMessage('Unable to reach the server. Please check your connection.')
     } finally {
       setIsLoading(false)
@@ -315,7 +321,7 @@ export default function RegisterForm({ previousStep, onSuccess }: RegisterFormPr
 
         {/* Google Sign In Button */}
         <button
-        onClick={() => signIn('google', { callbackUrl: '/' })}
+          onClick={() => signIn('google', { callbackUrl: '/' })}
           type="button"
           className="w-full inline-flex items-center justify-center gap-3 bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 text-sm font-medium py-2.5 px-4 rounded-lg border border-slate-200 shadow-sm transition duration-150 focus:outline-none focus:ring-2 focus:ring-slate-400/20"
         >
