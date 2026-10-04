@@ -36,7 +36,6 @@ const userSchema = new mongoose.Schema<IUser>({
     },
     image: {
         type: String,
-        default: "https://res.cloudinary.com/dxj0gqv1e/image/upload/v1697040915/snapcart/default-avatar.png",
     },
 }, { timestamps: true });
 

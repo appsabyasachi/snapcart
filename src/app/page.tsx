@@ -1,25 +1,41 @@
 import { auth } from "@/auth";
+import EditProfile from "@/components/AddPhone";
+import Nav from "@/components/Nav";
 import connectionDB from "@/lib/db";
 import User from "@/models/user.model";
-import Image from "next/image";
+import { redirect } from "next/navigation";
+
+const legacyDefaultAvatar =
+  "https://res.cloudinary.com/dxj0gqv1e/image/upload/v1697040915/snapcart/default-avatar.png";
 
 export default async function Home() {
   await connectionDB();
   const sessionUser = await auth();
-  const authUser = await User.findById(sessionUser?.user?.id);
+  const authUser = await User.findById(sessionUser?.user?.id)
+    .select("name email mobile image role")
+    .lean();
+  if (!authUser) {
+    redirect("/login");
+  } else if (authUser.mobile === null || authUser.mobile === undefined) {
+    return <EditProfile />;
+  }
+
+  const navUser = {
+    name: authUser.name,
+    email: authUser.email,
+    mobile: authUser.mobile,
+    image: authUser.image === legacyDefaultAvatar ? undefined : authUser.image,
+    role: authUser.role,
+  };
+
   return (
     <>
-      <h1>{authUser?.name}</h1>
-      <div>
-        <Image
-          src={authUser?.image || "/default-profile.png"}
-          alt="Profile Image"
-          width={150}
-          height={150}
-        />
-      </div>
+      <Nav user={navUser} />
+
+      <h1>{authUser.name}</h1>
       <p>Email: {authUser?.email}</p>
-      <p>Role: {authUser?.role}</p> 
+      <p>Role: {authUser.role}</p>
+      <p>Mobile: {authUser.mobile}</p>
     </>
   );
 }
