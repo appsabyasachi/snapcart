@@ -3,6 +3,7 @@
 import React, { useState, useEffect, ChangeEvent, FormEvent } from "react"
 import { motion, AnimatePresence } from "motion/react"
 import { Loader2, CheckCircle2, AlertCircle, ArrowLeft, Phone, User as UserIcon } from "lucide-react"
+import { useSession } from "next-auth/react"
 
 const BD_PHONE_REGEX = /^(?:\+8801|01)[3-9]\d{8}$/
 
@@ -14,6 +15,7 @@ export default function AddPhone() {
   const [isFetching, setIsFetching] = useState<boolean>(true)
   const [isLoading, setIsLoading] = useState<boolean>(false)
   const [mobileError, setMobileError] = useState<string>("")
+  const { update } = useSession() // Assuming you have a session hook to update the session after profile update
   const [status, setStatus] = useState<{
     type: "success" | "error" | null
     message: string
@@ -81,7 +83,7 @@ export default function AddPhone() {
           mobile: formData.mobile.trim(),
         }),
       })
-
+      await update({ mobile: formData.mobile.trim() }) // Update session after profile change
       const result = await res.json()
 
       if (!res.ok) {

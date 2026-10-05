@@ -41,10 +41,13 @@ export const { handlers, signIn, signOut, auth } = NextAuthFactory({
                         throw new Error("Invalid email or password");
                     }
 
+                    // ১. এখানে অবশ্যই 'role' রিটার্ন করতে হবে
                     return {
                         id: user._id.toString(),
                         name: user.name,
                         email: user.email,
+                        role: user.role, // <-- রোল ফিল্ড যুক্ত করা হলো
+                        image: user.image || null,
                     };
                 } catch (error) {
                     console.error("Authorize error:", error);
@@ -65,31 +68,47 @@ export const { handlers, signIn, signOut, auth } = NextAuthFactory({
                 const existingUser = await User.findOne({ email: user.email });
                 if (existingUser) {
                     user.id = existingUser._id.toString();
-                    user.role = existingUser.role;
+                    user.role = existingUser.role; // Google ইউজারের ডাটাবেস রোল
                 } else {
                     const newUser = new User({
                         name: user.name,
                         email: user.email,
                         image: user.image,
+                        role: "USER",
                     });
                     await newUser.save();
                     user.id = newUser._id.toString();
                     user.role = "USER";
                 }
-                return true; // Allow sign-in
+                return true;
             }
-            return true; // Allow sign-in for other providers
+            return true;
         },
 
-        async jwt({ token, user }: { token: JWT; user: AuthUser | undefined }) {
+        async jwt({ token, user, trigger, session }: {
+            token: JWT & { role?: string; mobile?: string };
+            user?: (AuthUser & { role?: string });
+            trigger?: "signIn" | "signUp" | "update";
+            session?: { mobile?: string; role?: string };
+        }) {
+            // ২. লগইন করার সময় user অবজেক্ট থেকে role টোকেনে সেট করা
             if (user) {
                 token.id = user.id;
+                token.role = user.role;
+            }
+            if (trigger === "update") {
+                if (session?.mobile) token.mobile = session.mobile;
+                if (session?.role) token.role = session.role;
             }
             return token;
         },
-        async session({ session, token }: { session: Session; token: JWT }) {
-            if (session.user && token.id) {
-                session.user.id = token.id as string;
+
+        async session({ session, token }: { session: Session; token: JWT & { role?: string; mobile?: string } }) {
+            // ৩. টোকেন থেকে id এবং role সেশনের user অবজেক্টে সেট করা
+            if (session.user) {
+                if (token.id) session.user.id = token.id as string;
+                if (token.role) (session.user as any).role = token.role;
+                if (token.mobile) (session.user as any).mobile = token.mobile;
             }
             return session;
         },

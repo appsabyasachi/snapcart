@@ -6,47 +6,73 @@ import { auth } from './auth'
 const privateRoutes = ['/dashboard', '/profile', '/settings']
 const authRoutes = ['/login', '/register', '/forgot-password', '/reset-password']
 
+// রোল-ভিত্তিক রুটসমূহ
+const roleRoutes = ['/admin', '/user', '/delivery-boy']
+
 export default auth((request: NextRequest & { auth: Session | null }) => {
   const { pathname, search } = request.nextUrl
   const isAuthenticated = Boolean(request.auth)
+  const role = (request.auth?.user as { role?: string } | undefined)?.role?.toUpperCase()
+
+  console.log("Logged User:", request.auth)
+  console.log("Detected Role:", role)
 
   // ১. ডিরেক্ট রিডাইরেক্ট: /about থেকে /home এ পাঠানো
   if (pathname.startsWith('/about')) {
     return NextResponse.redirect(new URL('/home', request.url))
   }
 
-  // ২. Unauthenticated ইউজার প্রটেক্টেড রুটে ঢুকলে callbackUrl সহ /login-এ পাঠানো
-  const isPrivateRoute = privateRoutes.some((route) => pathname.startsWith(route))
-  if (isPrivateRoute && !isAuthenticated) {
-    // বর্তমান সম্পূর্ণ পাথ এবং কোয়েরি প্যারামিটার সংগ্রহ
+  // ২. /unauthorized পেজকে ফ্রি এক্সেস দেওয়া (লুপ আটকানোর জন্য)
+  if (pathname.startsWith('/unauthorized')) {
+    return NextResponse.next()
+  }
+
+  // ৩. Unauthenticated ইউজার প্রটেক্টেড অথবা রোল রুটে ঢুকলে /login এ পাঠানো (callbackUrl সহ)
+  const isProtectedPath =
+    privateRoutes.some((route) => pathname.startsWith(route)) ||
+    roleRoutes.some((route) => pathname.startsWith(route))
+
+  if (isProtectedPath && !isAuthenticated) {
     const callbackUrl = `${pathname}${search}`
-    
-    // /login URL তৈরি করে তাতে callbackUrl প্যারামিটার যুক্ত করা
     const loginUrl = new URL('/login', request.url)
     loginUrl.searchParams.set('callbackUrl', callbackUrl)
-
     return NextResponse.redirect(loginUrl)
   }
 
-  // ৩. Authenticated ইউজার auth পেজে (যেমন: /login) আসলে তাকে ড্যাশবোর্ডে পাঠানো
-  const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route))
+  // ৪. Authenticated ইউজার auth পেজে (/login, /register ইত্যাদি) ঢুকলে ড্যাশবোর্ডে পাঠানো
+  const isAuthRoute = authRoutes.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  )
   if (isAuthRoute && isAuthenticated) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 
-  // ৪. অন্যান্য সব রিকোয়েস্ট স্বাভাবিকভাবে চলতে দেওয়া
+  // ৫. রোল ভিত্তিক পারমিশন চেক (শুধুমাত্র লগইন থাকা ইউজারদের জন্য)
+  if (pathname.startsWith('/admin') && role !== 'ADMIN') {
+    return NextResponse.redirect(new URL('/unauthorized', request.url))
+  }
+
+  if (pathname.startsWith('/user') && role !== 'USER') {
+    return NextResponse.redirect(new URL('/unauthorized', request.url))
+  }
+
+  // ফিক্স: 'DELIVARY_BOY' এর বানান ঠিক করে 'DELIVERY_BOY' করা হয়েছে
+  if (pathname.startsWith('/delivery-boy') && role !== 'DELIVERY_BOY') {
+    return NextResponse.redirect(new URL('/unauthorized', request.url))
+  }
+
+  // ৬. পাবলিক রুট স্বাভাবিকভাবে চলবে
   return NextResponse.next()
 })
 
 export const config = {
   matcher: [
-    /*
-     * Match all routes except:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (metadata file)
-     * - public asset extensions (.svg, .png, .jpg, .jpeg, .gif, .webp)
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/admin/:path*',
+    '/user/:path*',
+    '/delivery-boy/:path*',
+    '/dashboard/:path*',
+    '/profile/:path*',
+    '/login',
+    '/register',
   ],
 }
