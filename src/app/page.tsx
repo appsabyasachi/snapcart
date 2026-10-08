@@ -3,12 +3,12 @@ import EditProfile from "@/components/AddPhone";
 import Nav from "@/components/Nav";
 import connectionDB from "@/lib/db";
 import User from "@/models/user.model";
-import { Admin } from "mongodb";
 import { redirect } from "next/navigation";
 import UserDashboard from "@/components/UserDashboard";
 import GrosaryBoyDashboard from "@/components/GrosaryBoyDashboard";
 import AdminDashboard from "@/components/AdminDashboard";
 import HeroSection from "@/components/HeroSection";
+import GeoUpdator from "@/components/GeoUpdator";
 
 const legacyDefaultAvatar =
   "https://res.cloudinary.com/dxj0gqv1e/image/upload/v1697040915/snapcart/default-avatar.png";
@@ -25,6 +25,7 @@ export default async function Home() {
     return <EditProfile />;
   }
 
+  const userId = authUser._id.toString();
   const navUser = {
     name: authUser.name,
     email: authUser.email,
@@ -37,15 +38,19 @@ export default async function Home() {
     <>
       <Nav user={navUser} />
 
-      <HeroSection />
+      <GeoUpdator userId={userId} />
+
+      <HeroSection userId={userId} />
 
       {authUser.role === "ADMIN" ? (
         <AdminDashboard />
       ) : authUser.role === "GROSARY_BOY" ? (
         <GrosaryBoyDashboard />
       ) : (
-        <UserDashboard />
+        <UserDashboard userId={userId} />
       )}
+
+     
     </>
   );
 }

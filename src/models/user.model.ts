@@ -8,6 +8,19 @@ interface IUser {
     mobile?: string,
     image?: string,
     role: "USER" | "DELIVERY_BOY" | "ADMIN",
+    location: {
+        type: {
+            type: String,
+            enum: String[],
+            default: String
+        },
+        coordinates: {
+            type: NumberConstructor,
+            default: Number
+        }
+    },
+    socketId: String | null
+    isOnline: boolean
 }
 
 const userSchema = new mongoose.Schema<IUser>({
@@ -37,6 +50,26 @@ const userSchema = new mongoose.Schema<IUser>({
     image: {
         type: String,
     },
+    location: {
+        type: {
+          type: String,
+            enum:["Point"],
+            default: "Point"
+        },
+        coordinates: {
+            type:[Number],
+            default: [0,0]
+        }
+    },
+    socketId: {
+        type: String,
+        default: null
+    },
+    isOnline: {
+        type: Boolean,
+        default: false
+    }
+
 }, { timestamps: true });
 
 

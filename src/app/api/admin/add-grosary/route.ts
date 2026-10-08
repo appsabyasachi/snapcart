@@ -8,6 +8,7 @@ export async function POST(req: Request) {
     try {
         await connectionDb();
         const session = await auth();
+
         if (session?.user?.role !== 'ADMIN') {
             return new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 });
         }

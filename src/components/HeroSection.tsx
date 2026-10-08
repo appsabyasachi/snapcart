@@ -2,9 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { Leaf, ChevronLeft, ChevronRight, ArrowRight } from 'lucide-react';
+import { getSocket } from '@/lib/socket';
+import { useSelector } from 'react-redux';
+import { RootState } from '@/redux/store';
 
-function HeroSection() {
-    const sliderImages = [
+function HeroSection({ userId }: { userId: string }) {
+
+const { userData } = useSelector((state: RootState) => state.user);
+   console.log(userData)
+const sliderImages = [
         {
             id: 1,
             icon: <Leaf className="w-5 h-5 text-emerald-400" />,

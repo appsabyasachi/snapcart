@@ -1,7 +1,7 @@
 import mongoose, { Schema } from "mongoose";
 
 interface IGrocery {
-    _id: string;
+    _id?: mongoose.Types.ObjectId;
     name: string;
     quantity: number;
     price: number;

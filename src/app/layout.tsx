@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import Provider from "@/components/Provider";
+import StoreProvider from "@/redux/StoreProvider";
+import InitUser from "@/InitUser";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -23,12 +25,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en" suppressHydrationWarning
     >
-      <body className="bg-gradient-to-b from-green-100 to-white w-full min-h-screen">
+      <body className="w-full min-h-screen bg-gradient-to-b from-green-100 to-white">
         <Provider>
           <main
             className={`${geistSans.variable} ${geistMono.variable} font-sans`}
           >
-            {children}
+            <StoreProvider>
+              <InitUser />
+              {children}
+            </StoreProvider>
           </main>
         </Provider>
       </body>
