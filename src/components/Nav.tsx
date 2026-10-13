@@ -18,6 +18,8 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'motion/react'
 import { signOut } from 'next-auth/react'
+import { useSelector } from 'react-redux'
+import type { RootState } from '@/redux/store'
 
 export interface IUser {
     _id?: string
@@ -33,6 +35,7 @@ export default function Nav({ user }: { user?: IUser | null }) {
     const [imgError, setImgError] = useState(false)
     const [isSidebarOpen, setIsSidebarOpen] = useState(false)
     const dropdownRef = useRef<HTMLDivElement>(null)
+    const cartData = useSelector((state: RootState) => state.card.cardData)
 
     // Close dropdown on outside click
     useEffect(() => {
@@ -120,13 +123,13 @@ export default function Nav({ user }: { user?: IUser | null }) {
 
                             {/* Cart Icon */}
                             <Link
-                                href="/cart"
+                                href="/user/cart"
                                 aria-label="Shopping Cart"
                                 className="relative text-emerald-100 hover:text-white p-2 rounded-lg hover:bg-emerald-800/40 transition-colors"
                             >
                                 <ShoppingCart className="w-5 h-5 sm:w-6 sm:h-6" />
                                 <span className="absolute top-1 right-1 bg-amber-500 text-gray-950 text-xs w-4 h-4 rounded-full flex items-center justify-center font-bold shadow-sm">
-                                    0
+                                    { cartData.length}
                                 </span>
                             </Link>
 

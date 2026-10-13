@@ -2,9 +2,12 @@
 "use client"
 
 import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import Image from 'next/image';
-import { Plus, Minus, Check, ImageOff, ShoppingBag } from 'lucide-react';
+import { Plus, Minus, ImageOff, ShoppingBag } from 'lucide-react';
+import { useDispatch } from 'react-redux';
+import { addToCart, setCartQuantity } from '@/redux/cardSlice';
+import type { AppDispatch } from '@/redux/store';
 
 export interface IGrocery {
   _id?: string;
@@ -20,31 +23,51 @@ export interface IGrocery {
 interface GroceryItemCardProps {
   item: IGrocery;
   onAddToCart?: (item: IGrocery, quantity: number) => void;
+  onUpdateCartQuantity?: (item: IGrocery, quantity: number) => void;
 }
 
-export default function GroceryItemCard({ item, onAddToCart }: GroceryItemCardProps) {
+export default function GroceryItemCard({
+  item,
+  onAddToCart,
+  onUpdateCartQuantity,
+}: GroceryItemCardProps) {
   const [selectedQty, setSelectedQty] = useState(1);
   const [isAdded, setIsAdded] = useState(false);
+  const dispatch = useDispatch<AppDispatch>();
 
   const imageSrc = item.image && item.image.trim() ? item.image : null;
   const isOutOfStock = item.quantity <= 0;
   const maxStock = Math.max(1, item.quantity);
 
+  const updateQuantity = (quantity: number) => {
+    setSelectedQty(quantity);
+    if (isAdded) {
+      if (onUpdateCartQuantity) {
+        onUpdateCartQuantity(item, quantity);
+      } else {
+        dispatch(setCartQuantity({ _id: item._id, cartQuantity: quantity }));
+      }
+    }
+  };
+
   const handleIncrement = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setSelectedQty((prev) => Math.min(prev + 1, maxStock));
+    updateQuantity(Math.min(selectedQty + 1, maxStock));
   };
 
   const handleDecrement = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setSelectedQty((prev) => Math.max(prev - 1, 1));
+    updateQuantity(Math.max(selectedQty - 1, 1));
   };
 
   const handleAddToCart = () => {
     if (isOutOfStock || isAdded) return;
+    if (onAddToCart) {
+      onAddToCart(item, selectedQty);
+    } else {
+      dispatch(addToCart({ ...item, cartQuantity: selectedQty }));
+    }
     setIsAdded(true);
-    onAddToCart?.(item, selectedQty);
-    setTimeout(() => setIsAdded(false), 1200);
   };
 
   return (
@@ -116,73 +139,47 @@ export default function GroceryItemCard({ item, onAddToCart }: GroceryItemCardPr
               </span>
             </div>
 
-            {/* Stepper */}
-            {!isOutOfStock && (
-              <div className="flex items-center rounded border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
-                <button
-                  type="button"
-                  onClick={handleDecrement}
-                  disabled={selectedQty <= 1}
-                  aria-label="Decrease quantity"
-                  className="flex h-4.5 w-4.5 items-center justify-center rounded text-slate-600 transition hover:bg-white disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
-                >
-                  <Minus className="h-2.5 w-2.5" />
-                </button>
-                <span className="w-4 text-center text-[10px] font-bold text-slate-800 dark:text-slate-200">
-                  {selectedQty}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleIncrement}
-                  disabled={selectedQty >= maxStock}
-                  aria-label="Increase quantity"
-                  className="flex h-4.5 w-4.5 items-center justify-center rounded text-slate-600 transition hover:bg-white disabled:opacity-30 dark:text-slate-300 dark:hover:bg-slate-700"
-                >
-                  <Plus className="h-2.5 w-2.5" />
-                </button>
-              </div>
-            )}
           </div>
 
-          {/* Action Button */}
-          <motion.button
-            whileTap={{ scale: isOutOfStock ? 1 : 0.95 }}
-            onClick={handleAddToCart}
-            disabled={isOutOfStock}
-            className={`flex h-7 w-full items-center justify-center gap-1 rounded-md text-[11px] font-medium transition-colors ${
-              isOutOfStock
-                ? "cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-                : isAdded
-                ? "bg-emerald-600 text-white"
-                : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600"
-            }`}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              {isAdded ? (
-                <motion.span
-                  key="added"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  className="flex items-center gap-1"
-                >
-                  <Check className="h-3 w-3 stroke-[2.5]" />
-                  <span>Added</span>
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="add"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex items-center gap-1"
-                >
-                  <ShoppingBag className="h-3 w-3" />
-                  <span>{isOutOfStock ? "Out of Stock" : "Add"}</span>
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </motion.button>
+          {isAdded ? (
+            <div className="flex h-7 items-center justify-between rounded-md border border-emerald-200 bg-emerald-50 px-2 dark:border-emerald-800 dark:bg-emerald-950/40">
+              <button
+                type="button"
+                onClick={handleDecrement}
+                disabled={selectedQty <= 1}
+                aria-label="Decrease quantity"
+                className="flex h-6 w-6 items-center justify-center rounded text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-30 dark:text-emerald-300 dark:hover:bg-emerald-900"
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">
+                {selectedQty}
+              </span>
+              <button
+                type="button"
+                onClick={handleIncrement}
+                disabled={selectedQty >= maxStock}
+                aria-label="Increase quantity"
+                className="flex h-6 w-6 items-center justify-center rounded text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-30 dark:text-emerald-300 dark:hover:bg-emerald-900"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </div>
+          ) : (
+            <motion.button
+              whileTap={{ scale: isOutOfStock ? 1 : 0.95 }}
+              onClick={handleAddToCart}
+              disabled={isOutOfStock}
+              className={`flex h-7 w-full items-center justify-center gap-1 rounded-md text-[11px] font-medium transition-colors ${
+                isOutOfStock
+                  ? "cursor-not-allowed bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                  : "bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600"
+              }`}
+            >
+              <ShoppingBag className="h-3 w-3" />
+              <span>{isOutOfStock ? "Out of Stock" : "Add"}</span>
+            </motion.button>
+          )}
         </div>
       </div>
     </motion.article>
