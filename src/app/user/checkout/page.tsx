@@ -9,7 +9,6 @@ import {
   MapPin,
   Navigation,
   Phone,
-  PinIcon,
   ShieldCheck,
   User,
   Loader2,
@@ -19,7 +18,7 @@ import {
 } from "lucide-react"
 import { motion } from "motion/react"
 import { useRouter } from "next/navigation"
-import { useEffect, useState, ChangeEvent, useCallback } from "react"
+import { useEffect, useState, ChangeEvent, useCallback, FormEvent } from "react"
 import { useSelector } from "react-redux"
 
 const MapView = dynamic(() => import("@/components/MapView"), {
@@ -46,7 +45,9 @@ interface AddressState {
 export default function CheckOut() {
   const router = useRouter()
   const { userData } = useSelector((state: RootState) => state.user)
-  const { subTotal, deliveryFee, finalTotal } = useSelector((state: RootState) => state.card)
+  const { subTotal, deliveryFee, finalTotal, cardData } = useSelector(
+    (state: RootState) => state.card
+  )
 
   const [address, setAddress] = useState<AddressState>({
     fullName: "",
@@ -59,9 +60,10 @@ export default function CheckOut() {
 
   const [position, setPosition] = useState<[number, number] | null>(null)
   const [isResolvingAddress, setIsResolvingAddress] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState<"cod" | "online">("cod")
 
-  // কোঅর্ডিনেট থেকে পুরো ঠিকানা এবং ফিল্ড আলাদা করার ফাংশন
+  // Geocoding function
   const resolveAddressFromCoords = useCallback(async (lat: number, lon: number) => {
     setIsResolvingAddress(true)
     try {
@@ -92,17 +94,14 @@ export default function CheckOut() {
     }
   }, [])
 
-  // ১. পেজ লোড হওয়ামাত্রই জিপিএস পারমিশন নিয়ে অটো-সিলেক্ট করা
+  // 1. Initial Geolocation
   useEffect(() => {
-    const defaultFallback: [number, number] = [22.8456, 89.5403] // খুলনা, বাংলাদেশ
+    const defaultFallback: [number, number] = [22.8456, 89.5403] // Khulna, Bangladesh
 
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const coords: [number, number] = [
-            pos.coords.latitude,
-            pos.coords.longitude,
-          ]
+          const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude]
           setPosition(coords)
           resolveAddressFromCoords(coords[0], coords[1])
         },
@@ -119,7 +118,7 @@ export default function CheckOut() {
     }
   }, [resolveAddressFromCoords])
 
-  // ২. ব্যবহারকারীর প্রোফাইল ডেটা যুক্ত করা
+  // 2. Load User Profile Data
   useEffect(() => {
     if (userData) {
       setAddress((prev) => ({
@@ -140,12 +139,62 @@ export default function CheckOut() {
     resolveAddressFromCoords(newCoords[0], newCoords[1])
   }
 
-  const handleSubmitOrder = (e: React.FormEvent) => {
+  // 3. Submit Order
+  const handleSubmitOrder = async (e: FormEvent) => {
     e.preventDefault()
-    console.log("Submitting order with:", { address, coordinates: position })
+
+    if (!position) {
+      alert("Please select or allow your delivery location on the map.")
+      return
+    }
+
+    setIsSubmitting(true)
+
+    const payload = {
+      userId: userData?._id,
+      items: cardData?.map((item: any) => ({
+        grocery: item._id,
+        name: item.name,
+        price: item.price,
+        quantity: item.quantity,
+      })),
+      totalAmount: finalTotal,
+      paymentMethod,
+      address: {
+        fullName: address.fullName,
+        mobile: address.mobile,
+        city: address.city,
+        state: address.state,
+        pincode: address.pincode,
+        fullAddress: address.fullAddress,
+        latitude: position[0],
+        longitude: position[1],
+      },
+    }
+
+    try {
+      const res = await fetch("/api/user/order", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      })
+
+      const data = await res.json()
+
+      if (!res.ok) {
+        throw new Error(data?.message || "Failed to process order.")
+      }
+
+      router.push("/user/order-success")
+    } catch (err: any) {
+      console.error("Order submission error:", err)
+      alert(err.message || "Something went wrong while placing your order.")
+    } finally {
+      setIsSubmitting(false)
+    }
   }
-
-
 
   return (
     <div className="min-h-screen bg-neutral-50/60 pb-20 pt-8 text-neutral-900 antialiased dark:bg-neutral-950 dark:text-neutral-100">
@@ -299,7 +348,7 @@ export default function CheckOut() {
                       Postal / ZIP Code
                     </label>
                     <div className="relative flex items-center">
-                      <PinIcon className="absolute left-3.5 h-4 w-4 text-neutral-400" />
+                      <MapPin className="absolute left-3.5 h-4 w-4 text-neutral-400" />
                       <input
                         type="text"
                         value={address.pincode}
@@ -326,7 +375,7 @@ export default function CheckOut() {
                     <MapView
                       position={position}
                       onPositionChange={handlePositionChange}
-                      onAddressSelect={(fullAddress) =>
+                      onAddressSelect={(fullAddress: string) =>
                         setAddress((prev) => ({ ...prev, fullAddress }))
                       }
                     />
@@ -336,7 +385,7 @@ export default function CheckOut() {
             </div>
           </motion.div>
 
-          {/* Right Column: Order Summary */}
+          {/* Right Column: Order Summary & Payment */}
           <motion.div
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -351,58 +400,62 @@ export default function CheckOut() {
               <div className="mt-4 space-y-3 border-b border-neutral-100 pb-4 text-sm dark:border-neutral-800">
                 <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                   <span>Subtotal</span>
-                  <span className="font-medium text-neutral-900 dark:text-neutral-100">{subTotal}</span>
+                  <span className="font-medium text-neutral-900 dark:text-neutral-100">
+                    ৳{subTotal ?? 0}
+                  </span>
                 </div>
                 <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
                   <span>Shipping & Delivery</span>
-                  <span className="font-medium text-emerald-600 dark:text-emerald-400">{deliveryFee}</span>
-                </div>
-                <div className="flex justify-between text-neutral-600 dark:text-neutral-400">
-                  <span>Estimated Tax</span>
-                  <span className="font-medium text-neutral-900 dark:text-neutral-100">{finalTotal}</span>
+                  <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                    ৳{deliveryFee ?? 0}
+                  </span>
                 </div>
               </div>
 
               <div className="my-4 flex items-center justify-between text-base font-semibold text-neutral-950 dark:text-neutral-50">
                 <span>Total Due</span>
-                <span>$0.00</span>
+                <span>৳{finalTotal ?? 0}</span>
               </div>
 
-              <motion.form
-                onSubmit={handleSubmitOrder}
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.98 }}
-                className="w-full space-y-3 rounded-xl py-3.5"
-              >
-                <h2 className="flex items-center gap-2 text-sm font-semibold">
-                  <CreditCard className="h-5 w-5" /> Payment Method
-                </h2>
-                <div className="flex flex-wrap gap-2">
+              <form onSubmit={handleSubmitOrder} className="w-full space-y-4 pt-2">
+                <h4 className="flex items-center gap-2 text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                  <CreditCard className="h-4 w-4" /> Payment Method
+                </h4>
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("online")}
-                    className={`px-4 py-2 rounded flex items-center gap-2 ${paymentMethod === "online" ? "bg-green-400 text-white" : "bg-orange-400 text-white"
+                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition ${paymentMethod === "online"
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-400"
+                        : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"
                       }`}
                   >
-                    <CreditCardIcon /> Pay Online
+                    <CreditCardIcon className="h-4 w-4" /> Pay Online
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("cod")}
-                    className={`px-4 py-2 rounded flex items-center gap-2 ${paymentMethod === "cod" ? "bg-green-400 text-white" : "bg-orange-400 text-white"
+                    className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition ${paymentMethod === "cod"
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-700 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-400"
+                        : "border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400"
                       }`}
                   >
-                    <Truck /> Cash on Delivery
+                    <Truck className="h-4 w-4" /> Cash on Delivery
                   </button>
                 </div>
-                <button
+
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.98 }}
                   type="submit"
-                  className="w-full rounded-xl bg-neutral-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+                  disabled={isSubmitting}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-neutral-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
                 >
-                  Place Order
-                </button>
-              </motion.form>
+                  {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {isSubmitting ? "Placing Order..." : "Place Order"}
+                </motion.button>
+              </form>
             </div>
           </motion.div>
         </div>
